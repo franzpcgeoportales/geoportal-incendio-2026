@@ -23,6 +23,10 @@ ARQUITECTURA.md
 FICHA_PROYECTO.md
 CREDENCIALES*.md
 
+# Python
+__pycache__/
+*.pyc
+
 # Sistema
 Thumbs.db
 .DS_Store

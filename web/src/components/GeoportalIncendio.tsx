@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import MapaIncendio, {
   type MapaBase,
   type ModoMapa,
 } from "@/components/MapaIncendio";
+import {
+  COLOR_POBLADO,
+  RADIO_POBLADOS_KM,
+  type ColeccionPoblados,
+} from "@/lib/poblados";
 
 const OPCIONES_MODO: { valor: ModoMapa; etiqueta: string }[] = [
   { valor: "comparar", etiqueta: "Comparar" },
@@ -22,6 +27,39 @@ export default function GeoportalIncendio() {
   const [base, setBase] = useState<MapaBase>("claro");
   const [porcentaje, setPorcentaje] = useState(50);
   const [reinicio, setReinicio] = useState(0);
+  const [poblados, setPoblados] = useState<ColeccionPoblados | null>(null);
+  const [errorPoblados, setErrorPoblados] = useState(false);
+  const [verPoblados, setVerPoblados] = useState(true);
+
+  useEffect(() => {
+    let cancelado = false;
+    fetch("/api/poblados")
+      .then(async (respuesta) => {
+        if (!respuesta.ok) throw new Error("Respuesta no válida");
+        return (await respuesta.json()) as ColeccionPoblados;
+      })
+      .then((datos) => {
+        if (!cancelado) setPoblados(datos);
+      })
+      .catch(() => {
+        if (!cancelado) setErrorPoblados(true);
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  const conteoPoblados = { EXACTA: 0, APROXIMADA: 0 };
+  if (poblados) {
+    for (const feature of poblados.features) {
+      if (feature.properties.ela_desc === "EXACTA") {
+        conteoPoblados.EXACTA += 1;
+      } else {
+        conteoPoblados.APROXIMADA += 1;
+      }
+    }
+  }
+  const totalPoblados = poblados?.features.length ?? 0;
 
   return (
     <div className="flex h-dvh flex-col bg-[#f4f6f8]">
@@ -144,6 +182,79 @@ export default function GeoportalIncendio() {
               </div>
             </section>
 
+            <section aria-label="Capas">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Capas
+              </h2>
+              <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <input
+                  type="checkbox"
+                  checked={verPoblados}
+                  onChange={(e) => setVerPoblados(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-orange-600"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-800">
+                      Poblados cercanos
+                    </span>
+                    <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200">
+                      {poblados
+                        ? `${totalPoblados} ${totalPoblados === 1 ? "punto" : "puntos"}`
+                        : errorPoblados
+                          ? "sin datos"
+                          : "cargando…"}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                    A ≤ {RADIO_POBLADOS_KM} km de las ortofotos. Clic en un punto
+                    para ver su elevación.
+                  </span>
+                </span>
+              </label>
+
+              {errorPoblados && (
+                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+                  No se pudo cargar la capa de poblados desde la base de
+                  datos.
+                </p>
+              )}
+
+              {verPoblados && poblados && totalPoblados > 0 && (
+                <div className="mt-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Exactitud de la elevación
+                  </p>
+                  <ul className="mt-1.5 space-y-1 text-[11px] text-slate-600">
+                    <li className="flex items-center gap-2">
+                      <span
+                        className="inline-block h-3 w-3 rounded-full border border-slate-800"
+                        style={{ background: COLOR_POBLADO.EXACTA }}
+                      />
+                      EXACTA
+                      <span className="ml-auto tabular-nums text-slate-400">
+                        {conteoPoblados.EXACTA}
+                      </span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <span
+                        className="inline-block h-3 w-3 rounded-full border border-slate-800"
+                        style={{ background: COLOR_POBLADO.APROXIMADA }}
+                      />
+                      APROXIMADA
+                      <span className="ml-auto tabular-nums text-slate-400">
+                        {conteoPoblados.APROXIMADA}
+                      </span>
+                    </li>
+                  </ul>
+                  <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">
+                    Color según el campo <code>ela_desc</code> del shapefile de
+                    poblados.
+                  </p>
+                </div>
+              )}
+            </section>
+
             <section aria-label="Datos de las ortofotos">
               <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Datos
@@ -154,7 +265,8 @@ export default function GeoportalIncendio() {
                   ["Extensión", "≈ 700 × 700 m"],
                   ["Ortofotos", "2 capas (2024 y 2025)"],
                   ["Resolución", "≈ 0,05 m/px (RGB)"],
-                  ["Fuente", "Ellipsis Drive · WMS"],
+                  ["Ortofotos", "Ellipsis Drive · WMS"],
+                  ["Poblados", "Supabase/PostGIS · ≤ 1 km"],
                 ].map(([etiqueta, valor]) => (
                   <div
                     key={etiqueta}
@@ -204,6 +316,8 @@ export default function GeoportalIncendio() {
             base={base}
             porcentaje={porcentaje}
             reinicio={reinicio}
+            poblados={poblados}
+            verPoblados={verPoblados}
             onPorcentaje={setPorcentaje}
           />
         </section>
