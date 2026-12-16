@@ -1,0 +1,30 @@
+# Dependencias
+node_modules/
+.next/
+out/
+dist/
+build/
+
+# Variables de entorno (nunca a Git)
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
+
+# Datos originales y respaldos: fuera de Git
+/capas/
+/respaldos/
+
+# Documentos de trabajo y credenciales
+GUIA_GEOPORTAL*.md
+ARQUITECTURA.md
+FICHA_PROYECTO.md
+CREDENCIALES*.md
+
+# Sistema
+Thumbs.db
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts

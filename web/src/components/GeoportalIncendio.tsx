@@ -1,0 +1,213 @@
+"use client";
+
+import { useState } from "react";
+import MapaIncendio, {
+  type MapaBase,
+  type ModoMapa,
+} from "@/components/MapaIncendio";
+
+const OPCIONES_MODO: { valor: ModoMapa; etiqueta: string }[] = [
+  { valor: "comparar", etiqueta: "Comparar" },
+  { valor: "2024", etiqueta: "2024" },
+  { valor: "2025", etiqueta: "2025" },
+];
+
+const OPCIONES_BASE: { valor: MapaBase; etiqueta: string }[] = [
+  { valor: "claro", etiqueta: "Claro" },
+  { valor: "satelite", etiqueta: "Satélite" },
+];
+
+export default function GeoportalIncendio() {
+  const [modo, setModo] = useState<ModoMapa>("comparar");
+  const [base, setBase] = useState<MapaBase>("claro");
+  const [porcentaje, setPorcentaje] = useState(50);
+  const [reinicio, setReinicio] = useState(0);
+
+  return (
+    <div className="flex h-dvh flex-col bg-[#f4f6f8]">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 md:px-5">
+        <div
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-orange-600 text-white shadow-sm"
+          aria-hidden="true"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-[18px] w-[18px]"
+            fill="currentColor"
+          >
+            <path d="M12.7 2.2c.3 2.5-1 4.2-2.4 5.8-1.6 1.8-3.3 3.6-3.3 6.6A5.4 5.4 0 0 0 12.5 20a5.1 5.1 0 0 0 5.2-5.2c0-2.1-1-3.7-2.1-5.1-.3 1.1-.9 2-1.8 2.5.4-2.1.2-4.8-.9-7.2-.6-1.3-1.3-2.3-2.2-2.8Zm-.2 10.6c.9 0 1.7.8 1.7 1.9s-.8 2.2-1.9 2.2-1.9-.9-1.9-2.2c0-.8.5-1.3 1-1.7.3-.3.7-.2 1.1-.2Z" />
+          </svg>
+        </div>
+        <div className="min-w-0">
+          <h1 className="truncate text-[15px] font-semibold leading-tight text-slate-900">
+            Incendio forestal 2024–2025
+          </h1>
+          <p className="truncate text-[11px] leading-tight text-slate-500">
+            Loja, Ecuador · Ortofotos de dron
+          </p>
+        </div>
+        <span className="ml-auto hidden shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 sm:inline-flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+          Loja, Ecuador
+        </span>
+      </header>
+
+      <main className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <aside className="order-2 max-h-[46dvh] w-full shrink-0 overflow-y-auto border-t border-slate-200 bg-white md:order-1 md:max-h-none md:h-full md:w-[370px] md:border-r md:border-t-0">
+          <div className="space-y-5 p-4 md:p-5">
+            <p className="text-[13px] leading-relaxed text-slate-600">
+              Ortofotos de dron de la zona afectada por un incendio forestal en
+              Loja. Compara el estado del terreno en <strong>2024</strong> y{" "}
+              <strong>2025</strong> deslizando la cortina sobre el mapa.
+            </p>
+
+            <section aria-label="Vista del mapa">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Vista
+              </h2>
+              <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+                {OPCIONES_MODO.map((opcion) => {
+                  const activo = modo === opcion.valor;
+                  return (
+                    <button
+                      key={opcion.valor}
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() => setModo(opcion.valor)}
+                      className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+                        activo
+                          ? "bg-slate-900 text-white shadow-sm"
+                          : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
+                      }`}
+                    >
+                      {opcion.etiqueta}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {modo === "comparar" ? (
+                <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-slate-700">
+                    <span>Cortina de comparación</span>
+                    <span className="tabular-nums text-slate-500">
+                      {Math.round(porcentaje)} %
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={Math.round(porcentaje)}
+                    onChange={(e) => setPorcentaje(Number(e.target.value))}
+                    aria-label="Posición de la cortina entre 2024 y 2025"
+                    className="mt-2 w-full cursor-ew-resize accent-orange-600"
+                  />
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                    A la izquierda se ve <strong>2024</strong> y a la derecha{" "}
+                    <strong>2025</strong>. Arrastra la línea vertical del mapa o
+                    mueve este control.
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+                  Mostrando la ortofoto completa de{" "}
+                  <strong className="text-slate-900">{modo}</strong>.
+                </p>
+              )}
+            </section>
+
+            <section aria-label="Mapa base">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Mapa base
+              </h2>
+              <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                {OPCIONES_BASE.map((opcion) => {
+                  const activo = base === opcion.valor;
+                  return (
+                    <button
+                      key={opcion.valor}
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() => setBase(opcion.valor)}
+                      className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+                        activo
+                          ? "bg-white text-slate-900 shadow-sm"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {opcion.etiqueta}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section aria-label="Datos de las ortofotos">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Datos
+              </h2>
+              <dl className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white text-xs">
+                {[
+                  ["Ubicación", "Loja, Ecuador"],
+                  ["Extensión", "≈ 700 × 700 m"],
+                  ["Ortofotos", "2 capas (2024 y 2025)"],
+                  ["Resolución", "≈ 0,05 m/px (RGB)"],
+                  ["Fuente", "Ellipsis Drive · WMS"],
+                ].map(([etiqueta, valor]) => (
+                  <div
+                    key={etiqueta}
+                    className="flex items-center justify-between gap-3 px-3 py-2"
+                  >
+                    <dt className="text-slate-500">{etiqueta}</dt>
+                    <dd className="text-right font-medium text-slate-800">
+                      {valor}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <button
+              type="button"
+              onClick={() => setReinicio((n) => n + 1)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+              </svg>
+              Restablecer vista
+            </button>
+
+            <p className="border-t border-slate-100 pt-3 text-[10px] leading-relaxed text-slate-400">
+              Ortofotos: Ellipsis Drive · Teselas: Esri · Límites referenciales.
+            </p>
+          </div>
+        </aside>
+
+        <section
+          className="relative order-1 min-h-[300px] flex-1 border-t-0 md:order-2"
+          aria-label="Mapa de ortofotos del incendio"
+        >
+          <MapaIncendio
+            modo={modo}
+            base={base}
+            porcentaje={porcentaje}
+            reinicio={reinicio}
+            onPorcentaje={setPorcentaje}
+          />
+        </section>
+      </main>
+    </div>
+  );
+}
