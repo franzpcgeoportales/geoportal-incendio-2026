@@ -1,5 +1,7 @@
 # Geoportal Incendio Forestal 2024–2025 · Loja, Ecuador
 
+**Sitio publicado:** <https://geoportal-incendio-2026.vercel.app>
+
 Geoportal público que muestra dos ortofotos de dron de una zona afectada por
 un incendio forestal en **Loja, Ecuador**, una de **2024** y otra de **2025**.
 Permite alternar cada año y compararlos con una cortina deslizante sobre el
