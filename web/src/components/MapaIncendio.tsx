@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
+import PerfilElevacion from "@/components/PerfilElevacion";
 import { BOUNDS_UNION, CENTRO, type Anio } from "@/lib/capas";
+import type { PerfilElevacion as DatosPerfil } from "@/lib/dem";
 import {
   colorPoblado,
   type ColeccionPoblados,
@@ -20,6 +22,14 @@ type Props = {
   poblados: ColeccionPoblados | null;
   verPoblados: boolean;
   onPorcentaje: (valor: number) => void;
+  perfilActivo: boolean;
+  perfil: DatosPerfil | null;
+  cargandoPerfil: boolean;
+  errorPerfil: string | null;
+  senalLimpiarPerfil: number;
+  onCalcularPerfil: (puntos: [number, number][]) => void;
+  onCancelarPerfil: () => void;
+  onCerrarPerfil: () => void;
 };
 
 const TESELAS: Record<MapaBase, string> = {
@@ -66,6 +76,8 @@ type Mapas = {
   capaB: Leaflet.TileLayer.WMS | null;
   pobladosA: Leaflet.LayerGroup;
   pobladosB: Leaflet.LayerGroup;
+  perfilA: Leaflet.LayerGroup;
+  perfilB: Leaflet.LayerGroup;
 };
 
 const FORMATO_NUMERO = new Intl.NumberFormat("es-EC", {
@@ -104,6 +116,14 @@ export default function MapaIncendio({
   poblados,
   verPoblados,
   onPorcentaje,
+  perfilActivo,
+  perfil,
+  cargandoPerfil,
+  errorPerfil,
+  senalLimpiarPerfil,
+  onCalcularPerfil,
+  onCancelarPerfil,
+  onCerrarPerfil,
 }: Props) {
   const contA = useRef<HTMLDivElement | null>(null);
   const contB = useRef<HTMLDivElement | null>(null);
@@ -112,6 +132,7 @@ export default function MapaIncendio({
   const arrastrando = useRef(false);
   const [listo, setListo] = useState(false);
   const [popup, setPopup] = useState<PopupPoblado | null>(null);
+  const [puntosPerfil, setPuntosPerfil] = useState<[number, number][]>([]);
 
   // Crea los dos mapas Leaflet: A es el interactivo y B la capa 2025 que se
   // recorta con la cortina. Se importa Leaflet dentro del efecto porque
@@ -178,6 +199,8 @@ export default function MapaIncendio({
         capaB: null,
         pobladosA: mod.layerGroup().addTo(a),
         pobladosB: mod.layerGroup().addTo(b),
+        perfilA: mod.layerGroup().addTo(a),
+        perfilB: mod.layerGroup().addTo(b),
       };
 
       const sincronizar = () => {
@@ -324,6 +347,100 @@ export default function MapaIncendio({
     }
   }, [listo, verPoblados, poblados]);
 
+  // Perfil de elevación: limpia la línea cuando el panel lo pide.
+  const [senalAnterior, setSenalAnterior] = useState(senalLimpiarPerfil);
+  if (senalLimpiarPerfil !== senalAnterior) {
+    setSenalAnterior(senalLimpiarPerfil);
+    setPuntosPerfil([]);
+  }
+
+  // Dibuja la línea y sus vértices en ambos mapas para que se vean a los dos
+  // lados de la cortina. Solo el mapa A recibe clics.
+  useEffect(() => {
+    const r = mapas.current;
+    if (!listo || !r) return;
+    const { L } = r;
+    r.perfilA.clearLayers();
+    r.perfilB.clearLayers();
+    if (puntosPerfil.length === 0) return;
+
+    if (puntosPerfil.length >= 2) {
+      for (const grupo of [r.perfilA, r.perfilB]) {
+        L.polyline(puntosPerfil, {
+          color: "#ffffff",
+          weight: 6,
+          opacity: 0.85,
+          interactive: false,
+        }).addTo(grupo);
+        L.polyline(puntosPerfil, {
+          color: "#ea580c",
+          weight: 3,
+          opacity: 1,
+          interactive: false,
+        }).addTo(grupo);
+      }
+    }
+
+    puntosPerfil.forEach(([lat, lon], indice) => {
+      const estilo = {
+        radius: indice === 0 ? 5 : 4,
+        color: "#ea580c",
+        weight: 2,
+        fillColor: indice === 0 ? "#16a34a" : "#ffffff",
+        fillOpacity: 1,
+        interactive: false,
+      };
+      L.circleMarker([lat, lon], estilo).addTo(r.perfilA);
+      L.circleMarker([lat, lon], estilo).addTo(r.perfilB);
+    });
+  }, [listo, puntosPerfil]);
+
+  // Mientras la herramienta está activa, cada clic agrega un vértice.
+  useEffect(() => {
+    const r = mapas.current;
+    if (!listo || !r || !perfilActivo) return;
+    const { a } = r;
+    const alHacerClic = (evento: Leaflet.LeafletMouseEvent) => {
+      setPopup(null);
+      setPuntosPerfil((previos) => [
+        ...previos,
+        [evento.latlng.lat, evento.latlng.lng],
+      ]);
+    };
+    a.on("click", alHacerClic);
+    a.doubleClickZoom.disable();
+    return () => {
+      a.off("click", alHacerClic);
+      a.doubleClickZoom.enable();
+    };
+  }, [listo, perfilActivo]);
+
+  // Enter calcula el perfil y Escape cancela el dibujo.
+  useEffect(() => {
+    if (!perfilActivo) return;
+    const alPulsar = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") {
+        onCancelarPerfil();
+      } else if (
+        evento.key === "Enter" &&
+        !cargandoPerfil &&
+        puntosPerfil.length >= 2
+      ) {
+        onCalcularPerfil(
+          puntosPerfil.map(([lat, lon]) => [lon, lat]),
+        );
+      }
+    };
+    window.addEventListener("keydown", alPulsar);
+    return () => window.removeEventListener("keydown", alPulsar);
+  }, [
+    perfilActivo,
+    cargandoPerfil,
+    puntosPerfil,
+    onCalcularPerfil,
+    onCancelarPerfil,
+  ]);
+
   // Restablecer encuadre inicial.
   useEffect(() => {
     const r = mapas.current;
@@ -348,7 +465,9 @@ export default function MapaIncendio({
   return (
     <div
       ref={area}
-      className="relative h-full w-full overflow-hidden bg-[#eef1f5]"
+      className={`relative h-full w-full overflow-hidden bg-[#eef1f5] ${
+        perfilActivo ? "modo-dibujo" : ""
+      }`}
     >
       <div ref={contA} className="absolute inset-0" />
       <div
@@ -491,6 +610,63 @@ export default function MapaIncendio({
             )}
             <div className="pointer-events-none absolute left-1/2 top-full h-2 w-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-slate-200 bg-white" />
           </div>
+        </div>
+      )}
+
+      {perfilActivo && (
+        <div className="absolute bottom-3 left-1/2 z-[670] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 rounded-2xl border border-slate-200 bg-white/95 p-2.5 shadow-xl backdrop-blur-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="min-w-0 flex-1 basis-44 text-[11px] leading-snug text-slate-600">
+              <span className="font-semibold text-slate-900">
+                Perfil de elevación:
+              </span>{" "}
+              haz clic en el mapa para agregar vértices
+              {puntosPerfil.length > 0 ? ` (${puntosPerfil.length})` : ""}.
+            </p>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                disabled={puntosPerfil.length === 0 || cargandoPerfil}
+                onClick={() =>
+                  setPuntosPerfil((previos) => previos.slice(0, -1))
+                }
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Deshacer
+              </button>
+              <button
+                type="button"
+                disabled={puntosPerfil.length < 2 || cargandoPerfil}
+                onClick={() =>
+                  onCalcularPerfil(
+                    puntosPerfil.map(([lat, lon]) => [lon, lat]),
+                  )
+                }
+                className="rounded-lg bg-orange-600 px-3 py-1 text-[11px] font-semibold text-white shadow-sm transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {cargandoPerfil ? "Calculando…" : "Calcular perfil"}
+              </button>
+              <button
+                type="button"
+                disabled={cargandoPerfil}
+                onClick={onCancelarPerfil}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+          {errorPerfil && (
+            <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] leading-snug text-amber-800">
+              {errorPerfil}
+            </p>
+          )}
+        </div>
+      )}
+
+      {perfil && !perfilActivo && (
+        <div className="absolute inset-x-2 bottom-2 z-[670] mx-auto max-w-3xl sm:inset-x-4 sm:bottom-4">
+          <PerfilElevacion perfil={perfil} onCerrar={onCerrarPerfil} />
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
-import { CAPAS, WMS_ORIGEN, type Anio } from "@/lib/capas";
+import { CAPAS, type Anio } from "@/lib/capas";
+import { obtenerImagenWms } from "@/lib/wms/servidor";
 
 const LIMITE_MUNDO = 20037508.34;
 const CACHE_TESELA =
@@ -89,32 +90,13 @@ export async function GET(request: Request) {
     });
   }
 
-  const destino = new URL(WMS_ORIGEN);
-  const p = destino.searchParams;
-  p.set("service", "WMS");
-  p.set("version", "1.3.0");
-  p.set("request", "GetMap");
-  p.set("layers", capa.capa);
-  p.set("styles", "");
-  p.set("format", "image/png");
-  p.set("transparent", "true");
-  p.set("crs", "EPSG:3857");
-  p.set("bbox", bbox.map((n) => n.toFixed(6)).join(","));
-  p.set("width", String(ancho));
-  p.set("height", String(alto));
-
-  const token = process.env.ELLIPSIS_WMS_TOKEN?.trim();
-  if (token) p.set("token", token);
-
   try {
-    const respuesta = await fetch(destino, {
-      cache: "no-store",
-      headers: { Accept: "image/png" },
-    });
-    if (!respuesta.ok) {
-      return errorJson("El servicio WMS no está disponible.", 502);
-    }
-    const imagen = await respuesta.arrayBuffer();
+    const imagen = await obtenerImagenWms(
+      capa,
+      [bbox[0], bbox[1], bbox[2], bbox[3]],
+      ancho,
+      alto,
+    );
     return new Response(imagen, {
       status: 200,
       headers: {
@@ -122,7 +104,11 @@ export async function GET(request: Request) {
         "Cache-Control": CACHE_TESELA,
       },
     });
-  } catch {
-    return errorJson("No se pudo contactar con el servicio WMS.", 502);
+  } catch (error) {
+    const mensaje =
+      error instanceof Error && error.message === "WMS_NO_DISPONIBLE"
+        ? "El servicio WMS no está disponible."
+        : "No se pudo contactar con el servicio WMS.";
+    return errorJson(mensaje, 502);
   }
 }

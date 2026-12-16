@@ -35,3 +35,13 @@ body {
 .leaflet-tile {
   image-rendering: auto;
 }
+
+/* Herramienta de perfil: cursor de dibujo sobre el mapa Leaflet */
+.modo-dibujo .leaflet-container {
+  cursor: crosshair;
+}
+
+/* Vista 3D (MapLibre) */
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+}

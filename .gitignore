@@ -32,3 +32,6 @@ Thumbs.db
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# Generado en build desde node_modules (worker de MapLibre)
+/web/public/maplibre-gl-worker.mjs
